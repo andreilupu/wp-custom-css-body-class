@@ -12,3 +12,5 @@ build
 
 ## allow for local wp-env overrides
 .wp-env.override.json
+# Release artifact from `npm run plugin-zip`
+*.zip
