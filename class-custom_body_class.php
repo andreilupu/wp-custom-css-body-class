@@ -188,7 +188,11 @@ class CustomBodyClassPlugin {
 	 * Render the settings page for this plugin.
 	 */
 	function display_plugin_admin_page() {
-		include_once( 'views/admin.php' );
+		/*
+		 * Was `views/admin.php`, a POST form built by the bespoke stack under
+		 * `core/`. Now a React app; see wp-sockets-settings.php.
+		 */
+		\CustomBodyClass\Settings\render_page();
 	}
 
 	/**

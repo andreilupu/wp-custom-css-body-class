@@ -53,6 +53,11 @@ if ( ! function_exists( 'init_custom_body_class_plugin' ) ) {
 		
 		require_once( plugin_dir_path( __FILE__ ) . 'class-custom_body_class.php' );
 
+		// Settings screen, rendered with WP Sockets. Registers the option for the
+		// REST API and normalises submitted values back to the shape the rest of
+		// the plugin reads.
+		require_once( plugin_dir_path( __FILE__ ) . 'wp-sockets-settings.php' );
+
 		$custom_body_class_plugin = CustomBodyClassPlugin::get_instance();
 	}
 }

@@ -1,0 +1,18 @@
+// Layout for the post-types socket: a plain checkbox list.
+.custom-body-class-post-types {
+	ul {
+		margin: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+		gap: 4px 16px;
+	}
+
+	li {
+		margin: 0;
+	}
+
+	.field_description {
+		color: #646970;
+		margin: 0 0 8px;
+	}
+}
