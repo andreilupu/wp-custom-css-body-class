@@ -55,16 +55,12 @@ gulp.task( 'build', ['copy-folder'], function() {
 		'config.rb',
 		'gulpfile.js',
 		'package.json',
-		'wpgrade-core/vendor/redux2',
-		'wpgrade-core/features',
-		'wpgrade-core/tests',
-		'wpgrade-core/**/*.less',
-		'wpgrade-core/**/*.scss',
-		'wpgrade-core/**/*.rb',
-		'wpgrade-core/**/sass',
-		'wpgrade-core/**/scss',
-		'pxg.json',
-		'build',
+		// NOTE: `build/` is deliberately NOT excluded — it holds the compiled
+		// settings screen assets that the plugin needs at runtime. The gulp
+		// staging directory is `../build`, outside the plugin folder.
+		'src',
+		'webpack.config.js',
+		'package-lock.json',
 		'.idea',
 		'**/*.css.map',
 		'**/.sass*',

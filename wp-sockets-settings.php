@@ -321,3 +321,54 @@ add_action( 'admin_enqueue_scripts', __NAMESPACE__ . '\\enqueue' );
 function render_page() {
 	echo '<div class="wrap"><div id="wp-sockets-root-custom_body_class"></div></div>';
 }
+
+/**
+ * Default settings.
+ *
+ * Values use the plugin's historical string shape, matching what
+ * `sanitize_setting()` writes and what the rest of the plugin compares against.
+ * Previously lived in `plugin-defaults.php`, loaded by the old form framework.
+ *
+ * @return array
+ */
+function defaults() {
+	return array(
+		'display_on_post_types'   => array(
+			'post' => 'on',
+			'page' => 'on',
+		),
+		'allow_edit_on_post_page' => '1',
+		'admins_only'             => '0',
+		'enable_autocomplete'     => '1',
+		'global_class'            => '',
+	);
+}
+
+/**
+ * Seed the option, and add any keys introduced since it was first stored.
+ *
+ * Preserves the previous behaviour: the option is created on first run, and an
+ * existing option gains defaults for keys it does not yet have without losing
+ * stored values.
+ *
+ * @return void
+ */
+function maybe_seed_defaults() {
+	$defaults = defaults();
+	$current  = get_option( OPTION );
+
+	if ( false === $current ) {
+		add_option( OPTION, $defaults );
+		return;
+	}
+
+	if ( ! is_array( $current ) ) {
+		return;
+	}
+
+	$missing = array_diff_key( $defaults, $current );
+
+	if ( ! empty( $missing ) ) {
+		update_option( OPTION, array_merge( $defaults, $current ) );
+	}
+}

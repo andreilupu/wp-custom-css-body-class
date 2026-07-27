@@ -54,7 +54,6 @@ class CustomBodyClassPlugin {
 
 	public $display_admin_menu = false;
 
-	protected $config;
 
 	public $plugin_settings = null;
 
@@ -65,7 +64,6 @@ class CustomBodyClassPlugin {
 	protected function __construct() {
 
 		$this->plugin_basepath = plugin_dir_path( __FILE__ );
-		$this->config          = self::config();
 
 		$this->get_plugin_settings();
 
@@ -136,11 +134,6 @@ class CustomBodyClassPlugin {
 		}
 
 		return self::$instance;
-	}
-
-	public static function config() {
-		// @TODO maybe check this
-		return include 'plugin-config.php';
 	}
 
 	/**

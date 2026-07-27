@@ -18,48 +18,34 @@ if ( ! defined( 'WPINC' ) ) {
 	die;
 }
 
-// ensure EXT is defined
-if ( ! defined( 'EXT' ) ) {
-	define( 'EXT', '.php' );
-}
-
 if ( ! function_exists( 'init_custom_body_class_plugin' ) ) {
-	function init_custom_body_class_plugin () {
+	/**
+	 * Boot the plugin.
+	 *
+	 * The settings screen is built with WP Sockets. The form framework that used
+	 * to live under `core/`, along with its `plugin-config.php`, `settings/` and
+	 * `views/form-partials/` companions, has been removed — so nothing is loaded
+	 * here beyond the settings registration and the plugin class itself.
+	 *
+	 * The `EXT` constant, the `custom_body_class::` static helpers and the
+	 * `callbacks/` autoloading all belonged to that framework and are gone with
+	 * it. Translations load through `CustomBodyClassPlugin::load_plugin_textdomain()`,
+	 * already hooked on `init`.
+	 */
+	function init_custom_body_class_plugin() {
 		global $custom_body_class_plugin;
 
-		require 'core/bootstrap' . EXT;
+		$path = plugin_dir_path( __FILE__ );
 
-		$config = include 'plugin-config' . EXT;
-		
-		// set textdomain
-		custom_body_class::settextdomain( $config['textdomain'] );
-		
-		$defaults = include 'plugin-defaults' . EXT;
-		
-		$current_data = get_option( $config['settings-key'] );
-		
-		if ( $current_data === false ) {
-			add_option( $config['settings-key'], $defaults );
-		} else if ( count( array_diff_key( $defaults, $current_data ) ) != 0 ) {
-			$plugindata = array_merge( $defaults, $current_data );
-			update_option( $config['settings-key'], $plugindata );
-		}
+		// Registers the option for the REST API, normalises submitted values back
+		// to the shape the rest of the plugin reads, and seeds defaults.
+		require_once $path . 'wp-sockets-settings.php';
+		\CustomBodyClass\Settings\maybe_seed_defaults();
 
-		// Load Callbacks
-		// --------------
-		$basepath     = dirname( __FILE__ ) . DIRECTORY_SEPARATOR;
-		$callbackpath = $basepath . 'callbacks' . DIRECTORY_SEPARATOR;
-		custom_body_class::require_all( $callbackpath );
-		
-		require_once( plugin_dir_path( __FILE__ ) . 'class-custom_body_class.php' );
-
-		// Settings screen, rendered with WP Sockets. Registers the option for the
-		// REST API and normalises submitted values back to the shape the rest of
-		// the plugin reads.
-		require_once( plugin_dir_path( __FILE__ ) . 'wp-sockets-settings.php' );
+		require_once $path . 'class-custom_body_class.php';
 
 		$custom_body_class_plugin = CustomBodyClassPlugin::get_instance();
 	}
 }
 
-add_action('init', 'init_custom_body_class_plugin');
+add_action( 'init', 'init_custom_body_class_plugin' );
