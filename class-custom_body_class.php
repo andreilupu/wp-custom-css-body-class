@@ -370,6 +370,10 @@ AND p.post_type != '%s'
 		$rezult = array();
 		if ( ! empty( $res ) ) {
 			foreach ( $res as $k => $val ) {
+				if ( null === $val ) {
+					continue;
+				}
+
 				$values = explode( ' ', $val );
 
 				if ( ! empty( $values ) ) {
