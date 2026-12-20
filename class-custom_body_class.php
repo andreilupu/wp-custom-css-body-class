@@ -378,7 +378,7 @@ AND p.post_type != '%s'
 
 				if ( ! empty( $values ) ) {
 					foreach ( $values as $i => $value ) {
-						if ( ! in_array( $value, $rezult ) ) {
+						if ( '' !== $value && ! in_array( $value, $rezult, true ) ) {
 							$rezult[] = $value;
 						}
 					}
