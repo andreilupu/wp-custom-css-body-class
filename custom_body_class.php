@@ -51,3 +51,7 @@ if ( ! function_exists( 'init_custom_body_class_plugin' ) ) {
 }
 
 add_action( 'init', 'init_custom_body_class_plugin' );
+
+// Abilities are registered on their own hooks, which can fire before or after
+// `init` depending on what first asks for them, so they are wired at load time.
+require_once plugin_dir_path( __FILE__ ) . 'abilities.php';

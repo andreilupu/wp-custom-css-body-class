@@ -1,0 +1,344 @@
+<?php
+/**
+ * Abilities: read and change the body classes of a single post.
+ *
+ * The Abilities API lets other code — the REST API, MCP servers, AI agents —
+ * discover and run a plugin's features through one described interface. These
+ * two abilities expose what the "classes" meta box does, with the same rules:
+ *
+ *  - `custom-body-class/get-post-classes` reads the classes saved on a post.
+ *  - `custom-body-class/set-post-classes` replaces, adds to, or removes from them.
+ *
+ * Both work on the `_custom_body_class` post meta, a space-separated string,
+ * which is what the front end reads. Nothing new is stored.
+ *
+ * Only `permission_callback` is used for access control. `required_capabilities`
+ * exists from WordPress 7.2 and the `public` meta flag from 7.1; the plugin
+ * supports 7.0, where `show_in_rest` is what exposes an ability over REST.
+ *
+ * @package CustomBodyClass
+ */
+
+namespace CustomBodyClass\Abilities;
+
+// If this file is called directly, abort.
+if ( ! defined( 'WPINC' ) ) {
+	die;
+}
+
+const CATEGORY = 'custom-body-class';
+const META_KEY = '_custom_body_class';
+
+add_action( 'wp_abilities_api_categories_init', __NAMESPACE__ . '\\register_category' );
+add_action( 'wp_abilities_api_init', __NAMESPACE__ . '\\register_abilities' );
+
+/**
+ * Register the category the abilities are listed under.
+ *
+ * Core's `content` category only exists from WordPress 7.2, so the plugin
+ * brings its own.
+ */
+function register_category() {
+	wp_register_ability_category(
+		CATEGORY,
+		array(
+			'label'       => __( 'Custom Body Class', 'wp-custom-body-class' ),
+			'description' => __( 'Abilities that read or change the CSS classes added to the body tag of a post or page.', 'wp-custom-body-class' ),
+		)
+	);
+}
+
+/**
+ * Register the abilities.
+ */
+function register_abilities() {
+	$post_id_schema = array(
+		'type'        => 'integer',
+		'minimum'     => 1,
+		'description' => __( 'ID of the post, page or other entry.', 'wp-custom-body-class' ),
+	);
+
+	$output_schema = array(
+		'type'       => 'object',
+		'properties' => array(
+			'post_id' => array(
+				'type'        => 'integer',
+				'description' => __( 'ID of the post.', 'wp-custom-body-class' ),
+			),
+			'classes' => array(
+				'type'        => 'array',
+				'items'       => array( 'type' => 'string' ),
+				'description' => __( 'The classes saved on the post, in order. A class starting with "mobile-" is only applied for mobile visitors, with the prefix removed.', 'wp-custom-body-class' ),
+			),
+		),
+		'required'   => array( 'post_id', 'classes' ),
+	);
+
+	wp_register_ability(
+		'custom-body-class/get-post-classes',
+		array(
+			'label'               => __( 'Get Post Body Classes', 'wp-custom-body-class' ),
+			'description'         => __( 'Returns the custom CSS classes saved on one post, page or other entry. These are added to the body tag when that entry is viewed. Does not include the site-wide Global Class or the classes WordPress and the theme add.', 'wp-custom-body-class' ),
+			'category'            => CATEGORY,
+			'input_schema'        => array(
+				'type'                 => 'object',
+				'properties'           => array(
+					'post_id' => $post_id_schema,
+				),
+				'required'             => array( 'post_id' ),
+				'additionalProperties' => false,
+			),
+			'output_schema'       => $output_schema,
+			'execute_callback'    => __NAMESPACE__ . '\\execute_get',
+			'permission_callback' => __NAMESPACE__ . '\\can_read',
+			'meta'                => array(
+				'annotations'  => array(
+					'readonly'    => true,
+					'destructive' => false,
+					'idempotent'  => true,
+				),
+				'public'       => true,
+				'show_in_rest' => true,
+			),
+		)
+	);
+
+	wp_register_ability(
+		'custom-body-class/set-post-classes',
+		array(
+			'label'               => __( 'Set Post Body Classes', 'wp-custom-body-class' ),
+			'description'         => __( 'Changes the custom CSS classes saved on one post, page or other entry. "replace" (the default) swaps the whole list, "add" appends the classes that are not there yet, and "remove" takes the given classes out. Replacing with an empty list clears them. Prefix a class with "mobile-" to apply it only for mobile visitors. Returns the list as saved.', 'wp-custom-body-class' ),
+			'category'            => CATEGORY,
+			'input_schema'        => array(
+				'type'                 => 'object',
+				'properties'           => array(
+					'post_id' => $post_id_schema,
+					'classes' => array(
+						'type'        => 'array',
+						'items'       => array( 'type' => 'string' ),
+						'description' => __( 'CSS class names, one per item, without the leading dot. Characters that are not valid in a class name are removed.', 'wp-custom-body-class' ),
+					),
+					'mode'    => array(
+						'type'        => 'string',
+						'enum'        => array( 'replace', 'add', 'remove' ),
+						'default'     => 'replace',
+						'description' => __( 'How the given classes are combined with the ones already saved.', 'wp-custom-body-class' ),
+					),
+				),
+				'required'             => array( 'post_id', 'classes' ),
+				'additionalProperties' => false,
+			),
+			'output_schema'       => $output_schema,
+			'execute_callback'    => __NAMESPACE__ . '\\execute_set',
+			'permission_callback' => __NAMESPACE__ . '\\can_write',
+			'meta'                => array(
+				/*
+				 * Not marked destructive: it overwrites one field of an existing
+				 * post and deletes nothing else, and the REST run endpoint only
+				 * accepts DELETE for destructive abilities, which is the wrong
+				 * verb for an update.
+				 */
+				'annotations'  => array(
+					'readonly'    => false,
+					'destructive' => false,
+					'idempotent'  => true,
+				),
+				'public'       => true,
+				'show_in_rest' => true,
+			),
+		)
+	);
+}
+
+/**
+ * The post ID from an ability's input, or 0.
+ *
+ * @param mixed $input Ability input.
+ * @return int
+ */
+function input_post_id( $input ) {
+	if ( ! is_array( $input ) || ! isset( $input['post_id'] ) || ! is_numeric( $input['post_id'] ) ) {
+		return 0;
+	}
+
+	return max( 0, (int) $input['post_id'] );
+}
+
+/**
+ * Whether the current user may read a post's classes.
+ *
+ * The meta key is protected, and the meta box only ever showed it to people
+ * who can edit the post, so reading needs the same capability.
+ *
+ * @param mixed $input Ability input.
+ * @return bool
+ */
+function can_read( $input = array() ) {
+	$post_id = input_post_id( $input );
+
+	return $post_id > 0 && null !== get_post( $post_id ) && current_user_can( 'edit_post', $post_id );
+}
+
+/**
+ * Whether the current user may change a post's classes.
+ *
+ * Mirrors the meta box: the person must be able to edit the post, and when
+ * "Restrict to administrators only" is on they must be an administrator.
+ * Whether the editor is enabled at all, and for this post type, is checked in
+ * the execute callback so it can say why it refused.
+ *
+ * @param mixed $input Ability input.
+ * @return bool
+ */
+function can_write( $input = array() ) {
+	if ( ! can_read( $input ) ) {
+		return false;
+	}
+
+	$settings = plugin_settings();
+
+	if ( isset( $settings['admins_only'] ) && '1' === (string) $settings['admins_only'] ) {
+		return current_user_can( 'manage_options' );
+	}
+
+	return true;
+}
+
+/**
+ * Read a post's classes.
+ *
+ * @param mixed $input Ability input.
+ * @return array|\WP_Error
+ */
+function execute_get( $input = array() ) {
+	$post_id = input_post_id( $input );
+
+	if ( ! $post_id || null === get_post( $post_id ) ) {
+		return new \WP_Error( 'custom_body_class_post_not_found', __( 'That post does not exist.', 'wp-custom-body-class' ), array( 'status' => 404 ) );
+	}
+
+	return array(
+		'post_id' => $post_id,
+		'classes' => get_classes( $post_id ),
+	);
+}
+
+/**
+ * Change a post's classes.
+ *
+ * @param mixed $input Ability input.
+ * @return array|\WP_Error
+ */
+function execute_set( $input = array() ) {
+	$post_id = input_post_id( $input );
+	$post    = $post_id ? get_post( $post_id ) : null;
+
+	if ( null === $post ) {
+		return new \WP_Error( 'custom_body_class_post_not_found', __( 'That post does not exist.', 'wp-custom-body-class' ), array( 'status' => 404 ) );
+	}
+
+	$settings = plugin_settings();
+
+	if ( ! isset( $settings['allow_edit_on_post_page'] ) || '1' !== (string) $settings['allow_edit_on_post_page'] ) {
+		return new \WP_Error( 'custom_body_class_editor_disabled', __( 'The Custom Body Class editor is turned off in the plugin settings.', 'wp-custom-body-class' ), array( 'status' => 403 ) );
+	}
+
+	$post_types = isset( $settings['display_on_post_types'] ) && is_array( $settings['display_on_post_types'] ) ? $settings['display_on_post_types'] : array();
+
+	if ( empty( $post_types[ $post->post_type ] ) ) {
+		return new \WP_Error(
+			'custom_body_class_post_type_disabled',
+			sprintf(
+				/* translators: %s: post type slug. */
+				__( 'Custom body classes are not enabled for the "%s" post type in the plugin settings.', 'wp-custom-body-class' ),
+				$post->post_type
+			),
+			array( 'status' => 403 )
+		);
+	}
+
+	if ( ! isset( $input['classes'] ) || ! is_array( $input['classes'] ) ) {
+		return new \WP_Error( 'custom_body_class_invalid_classes', __( 'Classes must be a list of class names.', 'wp-custom-body-class' ), array( 'status' => 400 ) );
+	}
+
+	$given   = sanitize_classes( $input['classes'] );
+	$current = get_classes( $post_id );
+	$mode    = isset( $input['mode'] ) ? (string) $input['mode'] : 'replace';
+
+	switch ( $mode ) {
+		case 'add':
+			$classes = array_values( array_unique( array_merge( $current, $given ) ) );
+			break;
+		case 'remove':
+			$classes = array_values( array_diff( $current, $given ) );
+			break;
+		case 'replace':
+			$classes = $given;
+			break;
+		default:
+			return new \WP_Error( 'custom_body_class_invalid_mode', __( 'Mode must be "replace", "add" or "remove".', 'wp-custom-body-class' ), array( 'status' => 400 ) );
+	}
+
+	update_post_meta( $post_id, META_KEY, implode( ' ', $classes ) );
+
+	return array(
+		'post_id' => $post_id,
+		'classes' => get_classes( $post_id ),
+	);
+}
+
+/**
+ * The classes saved on a post, as a list.
+ *
+ * @param int $post_id Post ID.
+ * @return string[]
+ */
+function get_classes( $post_id ) {
+	$value = get_post_meta( $post_id, META_KEY, true );
+
+	if ( ! is_string( $value ) || '' === trim( $value ) ) {
+		return array();
+	}
+
+	return array_values( array_filter( preg_split( '/\s+/', trim( $value ) ), 'strlen' ) );
+}
+
+/**
+ * Clean a list of class names the way the meta box does, and drop duplicates.
+ *
+ * An item holding several names separated by spaces is split, since that is
+ * how the meta box field is typed.
+ *
+ * @param array $classes Raw class names.
+ * @return string[]
+ */
+function sanitize_classes( array $classes ) {
+	$clean = array();
+
+	foreach ( $classes as $item ) {
+		if ( ! is_scalar( $item ) ) {
+			continue;
+		}
+
+		foreach ( preg_split( '/\s+/', (string) $item ) as $class ) {
+			$class = sanitize_html_class( ltrim( $class, '.' ) );
+
+			if ( '' !== $class ) {
+				$clean[] = $class;
+			}
+		}
+	}
+
+	return array_values( array_unique( $clean ) );
+}
+
+/**
+ * The plugin's settings option.
+ *
+ * @return array
+ */
+function plugin_settings() {
+	$settings = get_option( 'custom_body_class_settings' );
+
+	return is_array( $settings ) ? $settings : array();
+}
