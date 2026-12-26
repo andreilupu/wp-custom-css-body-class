@@ -40,16 +40,63 @@ const BOOLEAN_KEYS = array(
 );
 
 /**
- * Post types offered by the settings screen.
+ * Keys the settings screen is allowed to write.
  *
- * Mirrors what the old `post_types_checkbox` partial listed via `get_post_types()`.
+ * Anything else in a submitted payload is dropped. Keys already stored that
+ * this screen does not edit are kept, see `sanitize_setting()`.
+ *
+ * @var string[]
+ */
+const EDITABLE_KEYS = array(
+	'allow_edit_on_post_page',
+	'admins_only',
+	'enable_autocomplete',
+	'global_class',
+	'display_on_post_types',
+);
+
+/**
+ * Every registered post type slug.
+ *
+ * Used to validate a submitted selection. Wider than what the screen lists, so
+ * a type that was selected before and is no longer listed survives a save.
  *
  * @return string[]
  */
-function post_type_choices() {
-	$post_types = get_post_types( array(), 'names' );
+function registered_post_types() {
+	return array_values( get_post_types( array(), 'names' ) );
+}
 
-	return array_values( $post_types );
+/**
+ * Post types offered by the settings screen.
+ *
+ * Only public post types: a body class is a front-end thing, and internal types
+ * such as `revision` or `wp_template` have no front-end view of their own. A
+ * non-public type that is already selected is still listed, so a choice made
+ * with an earlier version stays visible and can be switched off.
+ *
+ * @return array[] List of `array( 'value' => slug, 'label' => name )`.
+ */
+function post_type_choices() {
+	$settings = get_option( OPTION );
+	$selected = ( is_array( $settings ) && isset( $settings['display_on_post_types'] ) && is_array( $settings['display_on_post_types'] ) )
+		? $settings['display_on_post_types']
+		: array();
+
+	$choices = array();
+
+	foreach ( get_post_types( array(), 'objects' ) as $slug => $post_type ) {
+		if ( ! $post_type->public && ! isset( $selected[ $slug ] ) ) {
+			continue;
+		}
+
+		$choices[] = array(
+			'value' => $slug,
+			'label' => ! empty( $post_type->labels->name ) ? $post_type->labels->name : $slug,
+		);
+	}
+
+	return $choices;
 }
 
 /**
@@ -112,9 +159,10 @@ function to_legacy_boolean( $value ) {
 /**
  * Normalise the submitted settings into the shape the plugin reads.
  *
- * Unrecognised keys are preserved: the option has accumulated values over the
- * years (`display_settings`, `settings_saved_once`) that this screen does not
- * edit but must not drop.
+ * Keys already stored that this screen does not edit are preserved: the option
+ * has accumulated values over the years (`display_settings`,
+ * `settings_saved_once`) that must not be dropped. Unknown keys in the submitted
+ * payload are not accepted.
  *
  * @param mixed $input Submitted settings.
  * @return array Sanitised settings.
@@ -126,6 +174,10 @@ function sanitize_setting( $input ) {
 	if ( ! is_array( $input ) ) {
 		return $existing;
 	}
+
+	// Only the fields this screen edits may come from the request. Without this
+	// any key in the payload would be stored as sent, unsanitised.
+	$input = array_intersect_key( $input, array_flip( EDITABLE_KEYS ) );
 
 	$output = array_merge( $existing, $input );
 
@@ -163,7 +215,7 @@ function sanitize_post_types( $value ) {
 		return array();
 	}
 
-	$valid  = post_type_choices();
+	$valid  = registered_post_types();
 	$output = array();
 
 	foreach ( $value as $key => $item ) {
@@ -210,37 +262,46 @@ function socket_config() {
 			array(
 				'id'       => 'general',
 				'type'     => 'dataform',
-				'label'    => esc_html__( 'General Settings', 'wp-custom-body-class' ),
-				'layout'   => 'regular',
+				'layout'   => 'card',
 				'children' => array(
 					array(
-						'id'          => 'allow_edit_on_post_page',
-						'type'        => 'checkbox',
-						'label'       => esc_html__( 'Enable Custom Body Class Editor', 'wp-custom-body-class' ),
-						'description' => esc_html__( 'Disabling this will not remove the classes from the front end.', 'wp-custom-body-class' ),
-					),
-					array(
-						'id'    => 'admins_only',
-						'type'  => 'checkbox',
-						'label' => esc_html__( 'Restrict to administrators only', 'wp-custom-body-class' ),
-					),
-					array(
-						'id'    => 'enable_autocomplete',
-						'type'  => 'checkbox',
-						'label' => esc_html__( 'Enable autocomplete', 'wp-custom-body-class' ),
-					),
-					array(
-						'id'          => 'global_class',
-						'type'        => 'text',
-						'label'       => esc_html__( 'Global Class', 'wp-custom-body-class' ),
-						'description' => esc_html__( 'A CSS class added on every page of the site.', 'wp-custom-body-class' ),
+						'id'       => 'editor',
+						'type'     => 'group',
+						'label'    => esc_html__( 'Editor', 'wp-custom-body-class' ),
+						'children' => array(
+							array(
+								'id'          => 'allow_edit_on_post_page',
+								'type'        => 'checkbox',
+								'control'     => 'toggle',
+								'label'       => esc_html__( 'Enable Custom Body Class Editor', 'wp-custom-body-class' ),
+								'description' => esc_html__( 'Disabling this will not remove the classes from the front end.', 'wp-custom-body-class' ),
+								'help'        => esc_html__( 'Disabling this will not remove the classes from the front end.', 'wp-custom-body-class' ),
+							),
+							array(
+								'id'      => 'admins_only',
+								'type'    => 'checkbox',
+								'control' => 'toggle',
+								'label'   => esc_html__( 'Restrict to administrators only', 'wp-custom-body-class' ),
+							),
+							array(
+								'id'      => 'enable_autocomplete',
+								'type'    => 'checkbox',
+								'control' => 'toggle',
+								'label'   => esc_html__( 'Enable autocomplete', 'wp-custom-body-class' ),
+							),
+							array(
+								'id'          => 'global_class',
+								'type'        => 'text',
+								'label'       => esc_html__( 'Global Class', 'wp-custom-body-class' ),
+								'description' => esc_html__( 'A CSS class added on every page of the site.', 'wp-custom-body-class' ),
+							),
+						),
 					),
 					array(
 						'id'          => 'display_on_post_types',
 						'type'        => 'post_types_checkbox',
 						'label'       => esc_html__( 'Post Types', 'wp-custom-body-class' ),
 						'description' => esc_html__( 'Which post types get the editor field.', 'wp-custom-body-class' ),
-						// Passed from PHP so the control needs no REST request.
 						'choices'     => post_type_choices(),
 					),
 				),
@@ -250,19 +311,44 @@ function socket_config() {
 }
 
 /**
- * Which build to load.
+ * Asset base name of the settings screen build.
  *
- * The framework ships a DataForms build and a DataViews-free one. DataViews'
- * dependency chain needs the `wp-theme` script handle, which WordPress 7.0
- * registers and 6.8 does not — and WordPress responds to a missing dependency by
- * silently declining to print the script and skipping its whole chain, which
- * would leave this screen blank. This plugin supports far older WordPress than
- * that, so it ships both and picks per request.
+ * One build, for WordPress 7.0+. It renders the `dataform` socket with core's
+ * DataForms, whose dependency chain needs the `wp-theme` script handle that
+ * WordPress 7.0 introduced. The plugin header declares that floor, so WordPress
+ * does not offer this version to older sites.
  *
  * @return string Asset base name.
  */
 function asset_name() {
-	return wp_script_is( 'wp-theme', 'registered' ) ? 'index' : 'index-legacy';
+	return 'index';
+}
+
+/**
+ * Can the settings screen script actually be printed?
+ *
+ * WordPress silently skips a script when one of its dependencies is not
+ * registered, which leaves this screen blank with no error anywhere. This guards
+ * the case of the plugin being copied onto a WordPress older than 7.0 by hand.
+ *
+ * @return bool
+ */
+function assets_available() {
+	$asset_path = plugin_dir_path( __FILE__ ) . 'build/' . asset_name() . '.asset.php';
+
+	if ( ! file_exists( $asset_path ) ) {
+		return false;
+	}
+
+	$asset_file = include $asset_path;
+
+	foreach ( $asset_file['dependencies'] as $handle ) {
+		if ( ! wp_script_is( $handle, 'registered' ) ) {
+			return false;
+		}
+	}
+
+	return true;
 }
 
 /**
@@ -276,12 +362,12 @@ function enqueue( $hook_suffix ) {
 		return;
 	}
 
-	$asset      = asset_name();
-	$asset_path = plugin_dir_path( __FILE__ ) . "build/{$asset}.asset.php";
-
-	if ( ! file_exists( $asset_path ) ) {
+	if ( ! assets_available() ) {
 		return;
 	}
+
+	$asset      = asset_name();
+	$asset_path = plugin_dir_path( __FILE__ ) . "build/{$asset}.asset.php";
 
 	$asset_file = include $asset_path;
 
@@ -319,6 +405,15 @@ add_action( 'admin_enqueue_scripts', __NAMESPACE__ . '\\enqueue' );
  * @return void
  */
 function render_page() {
+	if ( ! assets_available() ) {
+		echo '<div class="wrap"><h1>' . esc_html__( 'Custom Body Class', 'wp-custom-body-class' ) . '</h1>';
+		echo '<div class="notice notice-error inline"><p>';
+		echo esc_html__( 'The settings screen needs WordPress 7.0 or newer. Your saved settings and body classes keep working; update WordPress to change them here.', 'wp-custom-body-class' );
+		echo '</p></div></div>';
+
+		return;
+	}
+
 	echo '<div class="wrap"><div id="wp-sockets-root-custom_body_class"></div></div>';
 }
 

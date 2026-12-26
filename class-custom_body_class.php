@@ -20,7 +20,7 @@ class CustomBodyClassPlugin {
 	 * @since   1.0.0
 	 * @const   string
 	 */
-	protected $version = '0.7.5';
+	protected $version = '0.8.0';
 
 	/**
 	 * Unique identifier for your plugin.

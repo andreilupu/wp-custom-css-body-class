@@ -1,10 +1,10 @@
 {
 	"name": "wp-custom-body-class",
-	"version": "0.7.5",
+	"version": "0.8.0",
 	"description": "A simple WordPress plugin to add a custom body class on pages.",
 	"scripts": {
 		"wp-env": "wp-env",
-		"build": "rm -rf build && wp-scripts build",
+		"build": "wp-scripts build",
 		"start": "wp-scripts start",
 		"plugin-zip": "wp-scripts plugin-zip"
 	},

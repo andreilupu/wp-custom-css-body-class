@@ -1,5 +1,5 @@
 /**
- * Settings screen entry point for WordPress 7.0+ (DataForms build).
+ * Settings screen entry point. Renders with core's DataForms; needs WordPress 7.0+.
  */
 
 import { createSocketsWpRoot, useSocketValue } from '@andreilupu/wp-sockets-js';

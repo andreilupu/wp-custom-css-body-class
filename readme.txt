@@ -1,9 +1,10 @@
 === Custom Body Class ===
 Contributors: euthelup
 Tags: custom, body, css, class
-Requires at least: 5.2.0
-Tested up to: 6.8.2
-Stable tag: 0.7.5
+Requires at least: 7.0
+Tested up to: 7.2
+Requires PHP: 7.4
+Stable tag: 0.8.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,6 +22,10 @@ You can use this plugin to add a unique CSS class to your pages or posts.
 There's a way to add a class to appear only on mobile devices. You can do that by simply adding `mobile-` on the front of
 the class. For example, if you want to have the class "car" for mobile side, you need to use "mobile-car".
 
+= Source code =
+
+The settings screen is compiled JavaScript. Its source and build tools are public at [github.com/andreilupu/wp-custom-css-body-class](https://github.com/andreilupu/wp-custom-css-body-class); the form framework is [WP Sockets](https://github.com/andreilupu/wp-sockets-js).
+
 = Support me =
 
 If you find this plugin helpful, or you just want to send me a coffee here are the ways:
@@ -36,6 +41,13 @@ If you find this plugin helpful, or you just want to send me a coffee here are t
 2. After activating Custom Body Class go to any edit page and see the Custom Body Class metabox in the right sidebar.
 
 == Changelog ==
+
+= 0.8.0 =
+* New: The settings screen is rebuilt on WP Sockets and WordPress DataForms. Your saved settings and the classes on your posts are kept as they are.
+* Update: Requires WordPress 7.0 and PHP 7.4. Sites on older WordPress stay on 0.7.5.
+* Update: Removed the old bundled form framework and its unused assets.
+* Update: Tested with WordPress 7.2.
+* Security: The settings endpoint only accepts the plugin's own fields.
 
 = 0.7.5 =
 * Fix: Fixed a notice about textdomain loaded too early.
