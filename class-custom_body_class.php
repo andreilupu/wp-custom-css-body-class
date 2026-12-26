@@ -20,7 +20,7 @@ class CustomBodyClassPlugin {
 	 * @since   1.0.0
 	 * @const   string
 	 */
-	protected $version = '0.7.5';
+	protected $version = '0.8.0';
 
 	/**
 	 * Unique identifier for your plugin.
@@ -54,7 +54,6 @@ class CustomBodyClassPlugin {
 
 	public $display_admin_menu = false;
 
-	protected $config;
 
 	public $plugin_settings = null;
 
@@ -65,7 +64,6 @@ class CustomBodyClassPlugin {
 	protected function __construct() {
 
 		$this->plugin_basepath = plugin_dir_path( __FILE__ );
-		$this->config          = self::config();
 
 		$this->get_plugin_settings();
 
@@ -138,11 +136,6 @@ class CustomBodyClassPlugin {
 		return self::$instance;
 	}
 
-	public static function config() {
-		// @TODO maybe check this
-		return include 'plugin-config.php';
-	}
-
 	/**
 	 * Load the plugin text domain for translation.
 	 * @since    1.0.0
@@ -188,7 +181,11 @@ class CustomBodyClassPlugin {
 	 * Render the settings page for this plugin.
 	 */
 	function display_plugin_admin_page() {
-		include_once( 'views/admin.php' );
+		/*
+		 * Was `views/admin.php`, a POST form built by the bespoke stack under
+		 * `core/`. Now a React app; see wp-sockets-settings.php.
+		 */
+		\CustomBodyClass\Settings\render_page();
 	}
 
 	/**

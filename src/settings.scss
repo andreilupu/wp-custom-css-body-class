@@ -1,0 +1,63 @@
+// Settings screen layout. The cards, toggles and field styling come from
+// DataForms; this only covers what it leaves to the page.
+#wp-sockets-root-custom_body_class {
+	// Keep the screen readable on very wide displays.
+	max-width: 1800px;
+
+	// Title on the left, Save on the right, level with the cards' edge.
+	.wp-sockets-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 16px;
+		margin: 8px 0 16px;
+
+		h1 {
+			margin: 0;
+			padding: 0;
+		}
+	}
+
+	// A class name is a short value; a full-width input oversells it. The text
+	// input carries no `type` attribute on newer WordPress, so match by
+	// exclusion.
+	.dataforms-layouts-regular__field:has(input:not([type="checkbox"]):not([type="radio"])) {
+		max-width: 640px;
+	}
+}
+
+// Post types: one switch per type, name first and slug as a quiet reference.
+.custom-body-class-post-types {
+	&__description {
+		color: #646970;
+		margin: 0 0 12px;
+	}
+
+	&__list {
+		margin: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+		gap: 12px 24px;
+	}
+
+	&__item {
+		margin: 0;
+	}
+
+	&__name {
+		margin-right: 8px;
+	}
+
+	&__slug {
+		font-size: 11px;
+		color: #646970;
+		background: #f0f0f1;
+		padding: 1px 6px;
+		border-radius: 2px;
+	}
+}
+
+// Inside a DataForms card the card header already names the field.
+.dataforms-layouts-card__field .custom-body-class-post-types__title {
+	display: none;
+}

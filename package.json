@@ -1,20 +1,30 @@
 {
 	"name": "wp-custom-body-class",
-	"version": "0.7.5",
+	"version": "0.8.0",
 	"description": "A simple WordPress plugin to add a custom body class on pages.",
-	"main": "gulpfile.js",
 	"scripts": {
-		"wp-env": "wp-env"
+		"wp-env": "wp-env",
+		"build": "wp-scripts build",
+		"start": "wp-scripts start",
+		"plugin-zip": "wp-scripts plugin-zip"
 	},
 	"author": "Andrei Lupu",
 	"license": "GPLv2",
 	"devDependencies": {
-		"gulp-zip": "~0.4.0",
-		"gulp": "~3.8.5",
-		"gulp-exec": "~2.0.1",
-		"gulp-clean": "~0.3.1",
-		"gulp-sass": "~0.6.0",
-		"gulp-ruby-sass": "*",
-		"gulp-autoprefixer": "0.0.6"
-	}
+		"@wordpress/scripts": "^30.0.0"
+	},
+	"dependencies": {
+		"@andreilupu/wp-sockets-js": "^0.1.0-alpha.4"
+	},
+	"files": [
+		"custom_body_class.php",
+		"class-custom_body_class.php",
+		"wp-sockets-settings.php",
+		"index.php",
+		"readme.txt",
+		"LICENSE",
+		"build",
+		"css",
+		"js"
+	]
 }
