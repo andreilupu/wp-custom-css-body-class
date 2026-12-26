@@ -12,6 +12,12 @@
  * `front-check mobile-phone-only`, so the front end can be checked by hand.
  * Not shipped in the release zip.
  */
+
+// Only ever run through WP-CLI: it creates users and changes settings.
+if ( ! defined( 'ABSPATH' ) || ! defined( 'WP_CLI' ) || ! WP_CLI ) {
+	exit;
+}
+
 $pass = 0; $fail = 0;
 $t = function ( $name, $ok, $got = null ) use ( &$pass, &$fail ) {
 	if ( $ok ) { $pass++; echo "ok   $name\n"; }
@@ -59,6 +65,20 @@ $t( 'set: sanitizes, splits and dedupes', ! is_wp_error( $r ) && array( 'dotted'
 
 $r = $get->execute( array( 'post_id' => $post ) );
 $t( 'get: returns what was saved', ! is_wp_error( $r ) && array( 'dotted', 'two', 'words', 'scriptx', 'dup' ) === $r['classes'], $r );
+
+$r = $put->execute( array( 'post_id' => $post, 'classes' => array( str_repeat( 'x', 101 ) ) ) );
+$t( 'set: a class over 100 characters is refused', is_wp_error( $r ), $r );
+$r = $put->execute( array( 'post_id' => $post, 'classes' => array_map( function ( $i ) { return 'c' . $i; }, range( 1, 51 ) ) ) );
+$t( 'set: more than 50 classes are refused', is_wp_error( $r ), $r );
+$r = $put->execute( array( 'post_id' => $post, 'classes' => array_map( function ( $i ) { return 'c' . $i; }, range( 1, 50 ) ) ) );
+$t( 'set: exactly 50 classes are accepted', ! is_wp_error( $r ) && 50 === count( $r['classes'] ), $r );
+$r = $put->execute( array( 'post_id' => $post, 'classes' => array( 'one-more' ), 'mode' => 'add' ) );
+$t( 'set: add cannot push the list past 50', 'custom_body_class_too_many_classes' === $code( $r ) && 50 === count( $get->execute( array( 'post_id' => $post ) )['classes'] ), $r );
+$r = $put->execute( array( 'post_id' => $post, 'classes' => array( 'c1' ), 'mode' => 'remove' ) );
+$t( 'set: remove still works on a full list', ! is_wp_error( $r ) && 49 === count( $r['classes'] ), $r );
+$r = $get->execute( array( 'post_id' => '1e1' ) );
+// WordPress 7.2 casts "1e1" to the integer 10 before the callback runs; older versions reject it.
+$t( 'get: a non-integer post_id is refused or read as a plain integer', is_wp_error( $r ) || 10 === $r['post_id'], $r );
 
 $r = $put->execute( array( 'post_id' => $post, 'classes' => array() ) );
 $t( 'set: empty list clears', ! is_wp_error( $r ) && array() === $r['classes'] && '' === get_post_meta( $post, '_custom_body_class', true ), $r );

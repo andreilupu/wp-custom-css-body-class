@@ -29,6 +29,14 @@ if ( ! defined( 'WPINC' ) ) {
 const CATEGORY = 'custom-body-class';
 const META_KEY = '_custom_body_class';
 
+/*
+ * Upper bounds on what one call may save. The classes are printed on the body
+ * tag of the post and loaded into the editor's autocomplete list for every
+ * user, so an unbounded list would let anyone who can edit a post bloat both.
+ */
+const MAX_CLASSES      = 50;
+const MAX_CLASS_LENGTH = 100;
+
 add_action( 'wp_abilities_api_categories_init', __NAMESPACE__ . '\\register_category' );
 add_action( 'wp_abilities_api_init', __NAMESPACE__ . '\\register_abilities' );
 
@@ -115,8 +123,12 @@ function register_abilities() {
 					'post_id' => $post_id_schema,
 					'classes' => array(
 						'type'        => 'array',
-						'items'       => array( 'type' => 'string' ),
-						'description' => __( 'CSS class names, one per item, without the leading dot. Characters that are not valid in a class name are removed.', 'wp-custom-body-class' ),
+						'maxItems'    => MAX_CLASSES,
+						'items'       => array(
+							'type'      => 'string',
+							'maxLength' => MAX_CLASS_LENGTH,
+						),
+						'description' => __( 'CSS class names, one per item, without the leading dot. Characters that are not valid in a class name are removed. At most 50 classes of up to 100 characters each.', 'wp-custom-body-class' ),
 					),
 					'mode'    => array(
 						'type'        => 'string',
@@ -157,11 +169,22 @@ function register_abilities() {
  * @return int
  */
 function input_post_id( $input ) {
-	if ( ! is_array( $input ) || ! isset( $input['post_id'] ) || ! is_numeric( $input['post_id'] ) ) {
+	if ( ! is_array( $input ) || ! isset( $input['post_id'] ) ) {
 		return 0;
 	}
 
-	return max( 0, (int) $input['post_id'] );
+	$post_id = $input['post_id'];
+
+	// Whole numbers only: `is_numeric()` would also let "1e1" or "5.9" through.
+	if ( is_int( $post_id ) ) {
+		return max( 0, $post_id );
+	}
+
+	if ( is_string( $post_id ) && ctype_digit( $post_id ) ) {
+		return (int) $post_id;
+	}
+
+	return 0;
 }
 
 /**
@@ -261,7 +284,22 @@ function execute_set( $input = array() ) {
 		return new \WP_Error( 'custom_body_class_invalid_classes', __( 'Classes must be a list of class names.', 'wp-custom-body-class' ), array( 'status' => 400 ) );
 	}
 
-	$given   = sanitize_classes( $input['classes'] );
+	$given = sanitize_classes( $input['classes'] );
+
+	foreach ( $given as $class ) {
+		if ( strlen( $class ) > MAX_CLASS_LENGTH ) {
+			return new \WP_Error(
+				'custom_body_class_class_too_long',
+				sprintf(
+					/* translators: %d: maximum number of characters. */
+					__( 'A class name can be at most %d characters long.', 'wp-custom-body-class' ),
+					MAX_CLASS_LENGTH
+				),
+				array( 'status' => 400 )
+			);
+		}
+	}
+
 	$current = get_classes( $post_id );
 	$mode    = isset( $input['mode'] ) ? (string) $input['mode'] : 'replace';
 
@@ -277,6 +315,19 @@ function execute_set( $input = array() ) {
 			break;
 		default:
 			return new \WP_Error( 'custom_body_class_invalid_mode', __( 'Mode must be "replace", "add" or "remove".', 'wp-custom-body-class' ), array( 'status' => 400 ) );
+	}
+
+	// Removing is always allowed, so an over-long list saved earlier can be trimmed.
+	if ( 'remove' !== $mode && count( $classes ) > MAX_CLASSES ) {
+		return new \WP_Error(
+			'custom_body_class_too_many_classes',
+			sprintf(
+				/* translators: %d: maximum number of classes. */
+				__( 'A post can have at most %d custom body classes.', 'wp-custom-body-class' ),
+				MAX_CLASSES
+			),
+			array( 'status' => 400 )
+		);
 	}
 
 	update_post_meta( $post_id, META_KEY, implode( ' ', $classes ) );
