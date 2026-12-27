@@ -5,7 +5,7 @@ Plugin URI:  https://a.lup.dev
 Description: A plugin which allows you to add a custom CSS class the HTML body tag
 Version: 0.8.0
 Requires at least: 7.0
-Requires PHP: 7.4
+Requires PHP: 8.0
 Author: Andrei Lupu
 Author URI: https://a.lup.dev
 Author Email: euthelup@gmail.com

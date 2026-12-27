@@ -3,7 +3,7 @@ Contributors: euthelup
 Tags: custom, body, css, class
 Requires at least: 7.0
 Tested up to: 7.2
-Requires PHP: 7.4
+Requires PHP: 8.0
 Stable tag: 0.8.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
@@ -44,7 +44,7 @@ If you find this plugin helpful, or you just want to send me a coffee here are t
 
 = 0.8.0 =
 * New: The settings screen is rebuilt on WP Sockets and WordPress DataForms. Your saved settings and the classes on your posts are kept as they are.
-* Update: Requires WordPress 7.0 and PHP 7.4. Sites on older WordPress stay on 0.7.5.
+* Update: Requires WordPress 7.0 and PHP 8.0. Sites on older WordPress or PHP stay on 0.7.5.
 * Update: Removed the old bundled form framework and its unused assets.
 * Update: Tested with WordPress 7.2.
 * New: Two abilities for the WordPress Abilities API, so REST clients, MCP servers and AI assistants can read and change the classes of a post. They follow the same rules as the classes box in the editor, and a change always reports the previous classes.
