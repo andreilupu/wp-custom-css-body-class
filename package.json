@@ -20,6 +20,7 @@
 		"custom_body_class.php",
 		"class-custom_body_class.php",
 		"wp-sockets-settings.php",
+		"abilities.php",
 		"index.php",
 		"readme.txt",
 		"LICENSE",
