@@ -52,6 +52,13 @@ if ( ! function_exists( 'init_custom_body_class_plugin' ) ) {
 
 add_action( 'init', 'init_custom_body_class_plugin' );
 
-// Abilities are registered on their own hooks, which can fire before or after
-// `init` depending on what first asks for them, so they are wired at load time.
-require_once plugin_dir_path( __FILE__ ) . 'abilities.php';
+/*
+ * Abilities are registered on their own hooks, which can fire during `init`
+ * before this plugin's own callback runs, so they are wired at load time.
+ *
+ * The check keeps a second copy of the plugin, active from another folder,
+ * from declaring the same functions twice.
+ */
+if ( ! function_exists( 'CustomBodyClass\\Abilities\\register_abilities' ) ) {
+	require_once plugin_dir_path( __FILE__ ) . 'abilities.php';
+}

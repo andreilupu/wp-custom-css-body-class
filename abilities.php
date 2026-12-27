@@ -7,7 +7,7 @@
  * two abilities expose what the "classes" meta box does, with the same rules:
  *
  *  - `custom-body-class/get-post-classes` reads the classes saved on a post.
- *  - `custom-body-class/set-post-classes` replaces, adds to, or removes from them.
+ *  - `custom-body-class/set-post-classes` adds to, removes from, or replaces them.
  *
  * Both work on the `_custom_body_class` post meta, a space-separated string,
  * which is what the front end reads. Nothing new is stored.
@@ -67,8 +67,8 @@ function register_abilities() {
 	);
 
 	$output_schema = array(
-		'type'       => 'object',
-		'properties' => array(
+		'type'                 => 'object',
+		'properties'           => array(
 			'post_id' => array(
 				'type'        => 'integer',
 				'description' => __( 'ID of the post.', 'wp-custom-body-class' ),
@@ -76,11 +76,22 @@ function register_abilities() {
 			'classes' => array(
 				'type'        => 'array',
 				'items'       => array( 'type' => 'string' ),
-				'description' => __( 'The classes saved on the post, in order. A class starting with "mobile-" is only applied for mobile visitors, with the prefix removed.', 'wp-custom-body-class' ),
+				'description' => __( 'The classes saved on the post, in order. A class containing "mobile-" is only applied for mobile visitors, with "mobile-" removed from it.', 'wp-custom-body-class' ),
 			),
 		),
-		'required'   => array( 'post_id', 'classes' ),
+		'required'             => array( 'post_id', 'classes' ),
+		'additionalProperties' => false,
 	);
+
+	// What a change returns: the new list, and the one it replaced so it can be put back.
+	$set_output_schema = $output_schema;
+
+	$set_output_schema['properties']['previous_classes'] = array(
+		'type'        => 'array',
+		'items'       => array( 'type' => 'string' ),
+		'description' => __( 'The classes the post had before this call. Pass them back with mode "replace" to undo the change.', 'wp-custom-body-class' ),
+	);
+	$set_output_schema['required'][]                     = 'previous_classes';
 
 	wp_register_ability(
 		'custom-body-class/get-post-classes',
@@ -115,7 +126,7 @@ function register_abilities() {
 		'custom-body-class/set-post-classes',
 		array(
 			'label'               => __( 'Set Post Body Classes', 'wp-custom-body-class' ),
-			'description'         => __( 'Changes the custom CSS classes saved on one post, page or other entry. "replace" (the default) swaps the whole list, "add" appends the classes that are not there yet, and "remove" takes the given classes out. Replacing with an empty list clears them. Prefix a class with "mobile-" to apply it only for mobile visitors. Returns the list as saved.', 'wp-custom-body-class' ),
+			'description'         => __( 'Changes the custom CSS classes saved on one post, page or other entry. These classes are printed on the body tag of that entry, so a wrong one can change how the whole page looks. Use mode "add" to append classes that are not there yet and "remove" to take the given classes out; both leave the other classes alone. Mode "replace" discards the whole existing list and saves only the given classes, and with an empty list it clears them. A class containing "mobile-" is only applied for mobile visitors, with "mobile-" removed from it. Returns the list as saved and the previous list.', 'wp-custom-body-class' ),
 			'category'            => CATEGORY,
 			'input_schema'        => array(
 				'type'                 => 'object',
@@ -128,32 +139,38 @@ function register_abilities() {
 							'type'      => 'string',
 							'maxLength' => MAX_CLASS_LENGTH,
 						),
-						'description' => __( 'CSS class names, one per item, without the leading dot. Characters that are not valid in a class name are removed. At most 50 classes of up to 100 characters each.', 'wp-custom-body-class' ),
+						'description' => sprintf(
+							/* translators: 1: maximum number of classes, 2: maximum number of characters per class. */
+							__( 'CSS class names, one per item, without the leading dot. Characters that are not valid in a class name are removed. At most %1$d classes of up to %2$d characters each.', 'wp-custom-body-class' ),
+							MAX_CLASSES,
+							MAX_CLASS_LENGTH
+						),
 					),
 					'mode'    => array(
 						'type'        => 'string',
-						'enum'        => array( 'replace', 'add', 'remove' ),
-						'default'     => 'replace',
-						'description' => __( 'How the given classes are combined with the ones already saved.', 'wp-custom-body-class' ),
+						'enum'        => array( 'add', 'remove', 'replace' ),
+						'description' => __( 'How the given classes are combined with the ones already saved. Required, with no default, so that a call meant to add one class cannot wipe the others by leaving it out.', 'wp-custom-body-class' ),
 					),
 				),
-				'required'             => array( 'post_id', 'classes' ),
+				'required'             => array( 'post_id', 'classes', 'mode' ),
 				'additionalProperties' => false,
 			),
-			'output_schema'       => $output_schema,
+			'output_schema'       => $set_output_schema,
 			'execute_callback'    => __NAMESPACE__ . '\\execute_set',
 			'permission_callback' => __NAMESPACE__ . '\\can_write',
 			'meta'                => array(
-				/*
-				 * Not marked destructive: it overwrites one field of an existing
-				 * post and deletes nothing else, and the REST run endpoint only
-				 * accepts DELETE for destructive abilities, which is the wrong
-				 * verb for an update.
-				 */
+				// Marked destructive because "replace" and "remove" discard
+				// classes, and clients use this hint to decide whether to ask
+				// the person before running it.
+				//
+				// `idempotent` is left false on purpose. Repeating a call does
+				// give the same result, but the REST run endpoint maps
+				// destructive + idempotent to DELETE, which is the wrong verb
+				// for an update and takes its input from the query string.
 				'annotations'  => array(
 					'readonly'    => false,
-					'destructive' => false,
-					'idempotent'  => true,
+					'destructive' => true,
+					'idempotent'  => false,
 				),
 				'public'       => true,
 				'show_in_rest' => true,
@@ -190,8 +207,9 @@ function input_post_id( $input ) {
 /**
  * Whether the current user may read a post's classes.
  *
- * The meta key is protected, and the meta box only ever showed it to people
- * who can edit the post, so reading needs the same capability.
+ * Mirrors who sees the meta box: the person must be able to edit the post,
+ * and when "Restrict to administrators only" is on they must be an
+ * administrator.
  *
  * @param mixed $input Ability input.
  * @return bool
@@ -199,22 +217,7 @@ function input_post_id( $input ) {
 function can_read( $input = array() ) {
 	$post_id = input_post_id( $input );
 
-	return $post_id > 0 && null !== get_post( $post_id ) && current_user_can( 'edit_post', $post_id );
-}
-
-/**
- * Whether the current user may change a post's classes.
- *
- * Mirrors the meta box: the person must be able to edit the post, and when
- * "Restrict to administrators only" is on they must be an administrator.
- * Whether the editor is enabled at all, and for this post type, is checked in
- * the execute callback so it can say why it refused.
- *
- * @param mixed $input Ability input.
- * @return bool
- */
-function can_write( $input = array() ) {
-	if ( ! can_read( $input ) ) {
+	if ( ! $post_id || null === get_post( $post_id ) || ! current_user_can( 'edit_post', $post_id ) ) {
 		return false;
 	}
 
@@ -225,6 +228,20 @@ function can_write( $input = array() ) {
 	}
 
 	return true;
+}
+
+/**
+ * Whether the current user may change a post's classes.
+ *
+ * The same people who may read them. Whether the editor is enabled at all,
+ * and for this post type, is checked in the execute callback so it can say
+ * why it refused.
+ *
+ * @param mixed $input Ability input.
+ * @return bool
+ */
+function can_write( $input = array() ) {
+	return can_read( $input );
 }
 
 /**
@@ -301,7 +318,7 @@ function execute_set( $input = array() ) {
 	}
 
 	$current = get_classes( $post_id );
-	$mode    = isset( $input['mode'] ) ? (string) $input['mode'] : 'replace';
+	$mode    = isset( $input['mode'] ) ? (string) $input['mode'] : '';
 
 	switch ( $mode ) {
 		case 'add':
@@ -314,7 +331,7 @@ function execute_set( $input = array() ) {
 			$classes = $given;
 			break;
 		default:
-			return new \WP_Error( 'custom_body_class_invalid_mode', __( 'Mode must be "replace", "add" or "remove".', 'wp-custom-body-class' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'custom_body_class_invalid_mode', __( 'Mode is required and must be "add", "remove" or "replace".', 'wp-custom-body-class' ), array( 'status' => 400 ) );
 	}
 
 	// Removing is always allowed, so an over-long list saved earlier can be trimmed.
@@ -330,11 +347,35 @@ function execute_set( $input = array() ) {
 		);
 	}
 
-	update_post_meta( $post_id, META_KEY, implode( ' ', $classes ) );
+	// Nothing to do: leave the database, caches and hooks alone.
+	if ( $classes !== $current ) {
+		if ( empty( $classes ) ) {
+			// Deleting, not saving '', keeps empty rows out of the autocomplete list.
+			delete_post_meta( $post_id, META_KEY );
+		} else {
+			update_post_meta( $post_id, META_KEY, implode( ' ', $classes ) );
+		}
+
+		/*
+		 * The meta box saves as part of a full post save, which is what page
+		 * caches listen to. This write is meta only, so say the post changed.
+		 */
+		clean_post_cache( $post_id );
+
+		/**
+		 * Fires after an ability changed a post's custom body classes.
+		 *
+		 * @param int      $post_id  Post ID.
+		 * @param string[] $classes  The classes now saved.
+		 * @param string[] $previous The classes saved before.
+		 */
+		do_action( 'custom_body_class_classes_updated', $post_id, $classes, $current );
+	}
 
 	return array(
-		'post_id' => $post_id,
-		'classes' => get_classes( $post_id ),
+		'post_id'          => $post_id,
+		'classes'          => get_classes( $post_id ),
+		'previous_classes' => $current,
 	);
 }
 
