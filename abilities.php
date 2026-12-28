@@ -12,6 +12,11 @@
  * Both work on the `_custom_body_class` post meta, a space-separated string,
  * which is what the front end reads. Nothing new is stored.
  *
+ * The abilities are opt-in. Nothing is registered until the site owner switches
+ * on "Let AI assistants and other tools manage body classes" on the settings
+ * screen (`enable_abilities` in the plugin's option), so a site that never
+ * asked for this exposes nothing to Abilities API clients.
+ *
  * Only `permission_callback` is used for access control. `required_capabilities`
  * exists from WordPress 7.2 and the `public` meta flag from 7.1; the plugin
  * supports 7.0, where `show_in_rest` is what exposes an ability over REST.
@@ -47,6 +52,10 @@ add_action( 'wp_abilities_api_init', __NAMESPACE__ . '\\register_abilities' );
  * brings its own.
  */
 function register_category() {
+	if ( ! is_enabled() ) {
+		return;
+	}
+
 	wp_register_ability_category(
 		CATEGORY,
 		array(
@@ -60,6 +69,10 @@ function register_category() {
  * Register the abilities.
  */
 function register_abilities() {
+	if ( ! is_enabled() ) {
+		return;
+	}
+
 	$post_id_schema = array(
 		'type'        => 'integer',
 		'minimum'     => 1,
@@ -215,6 +228,12 @@ function input_post_id( $input ) {
  * @return bool
  */
 function can_read( $input = array() ) {
+	// Registration already depends on the setting. This covers the setting
+	// being switched off after the abilities were registered in a request.
+	if ( ! is_enabled() ) {
+		return false;
+	}
+
 	$post_id = input_post_id( $input );
 
 	if ( ! $post_id || null === get_post( $post_id ) || ! current_user_can( 'edit_post', $post_id ) ) {
@@ -422,6 +441,20 @@ function sanitize_classes( array $classes ) {
 	}
 
 	return array_values( array_unique( $clean ) );
+}
+
+/**
+ * Whether the site owner has switched the abilities on.
+ *
+ * Off unless the stored setting is exactly "1", so a site upgrading from a
+ * version without the setting stays off.
+ *
+ * @return bool
+ */
+function is_enabled() {
+	$settings = plugin_settings();
+
+	return isset( $settings['enable_abilities'] ) && '1' === (string) $settings['enable_abilities'];
 }
 
 /**

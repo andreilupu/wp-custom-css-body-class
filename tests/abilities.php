@@ -29,7 +29,7 @@ $orig = get_option( 'custom_body_class_settings' );
 $set  = function ( $over ) use ( $orig ) {
 	update_option( 'custom_body_class_settings', array_merge( array(
 		'display_on_post_types' => array( 'post' => 'on', 'page' => 'on' ),
-		'allow_edit_on_post_page' => '1', 'admins_only' => '0', 'enable_autocomplete' => '1', 'global_class' => '',
+		'allow_edit_on_post_page' => '1', 'admins_only' => '0', 'enable_autocomplete' => '1', 'global_class' => '', 'enable_abilities' => '1',
 	), $over ) );
 };
 $set( array() );
@@ -182,6 +182,13 @@ $t( 'REST: logged-out request is refused', in_array( $res->get_status(), array( 
 wp_set_current_user( $admin );
 $res = rest_do_request( new WP_REST_Request( 'GET', '/wp-abilities/v1/abilities' ) );
 $names = wp_list_pluck( (array) $res->get_data(), 'name' );
+wp_set_current_user( $admin );
+$set( array( 'enable_abilities' => '0' ) );
+$r = $get->execute( array( 'post_id' => $post ) );
+$t( 'switched off mid-request: get is refused', is_wp_error( $r ), $r );
+$r = $put->execute( array( 'post_id' => $post, 'classes' => array( 'while-off' ), 'mode' => 'add' ) );
+$t( 'switched off mid-request: set is refused and nothing is saved', is_wp_error( $r ) && 'by-admin via-rest' === get_post_meta( $post, '_custom_body_class', true ), array( $r, get_post_meta( $post, '_custom_body_class', true ) ) );
+$set( array() );
 $t( 'REST: both abilities are listed', in_array( 'custom-body-class/get-post-classes', $names, true ) && in_array( 'custom-body-class/set-post-classes', $names, true ), $names );
 
 echo "POST_ID=$post\n";

@@ -37,6 +37,7 @@ const BOOLEAN_KEYS = array(
 	'allow_edit_on_post_page',
 	'admins_only',
 	'enable_autocomplete',
+	'enable_abilities',
 );
 
 /**
@@ -53,6 +54,7 @@ const EDITABLE_KEYS = array(
 	'enable_autocomplete',
 	'global_class',
 	'display_on_post_types',
+	'enable_abilities',
 );
 
 /**
@@ -304,6 +306,21 @@ function socket_config() {
 						'description' => esc_html__( 'Which post types get the editor field.', 'wp-custom-body-class' ),
 						'choices'     => post_type_choices(),
 					),
+					array(
+						'id'       => 'integrations',
+						'type'     => 'group',
+						'label'    => esc_html__( 'AI and integrations', 'wp-custom-body-class' ),
+						'children' => array(
+							array(
+								'id'          => 'enable_abilities',
+								'type'        => 'checkbox',
+								'control'     => 'toggle',
+								'label'       => esc_html__( 'Let AI assistants and other tools manage body classes', 'wp-custom-body-class' ),
+								'description' => esc_html__( 'Registers two abilities with the WordPress Abilities API, so AI assistants, MCP servers and REST clients can read and change the classes of a post. They act as the signed-in user and follow the editor rules above. Off by default.', 'wp-custom-body-class' ),
+								'help'        => esc_html__( 'Registers two abilities with the WordPress Abilities API, so AI assistants, MCP servers and REST clients can read and change the classes of a post. They act as the signed-in user and follow the editor rules above. Off by default.', 'wp-custom-body-class' ),
+							),
+						),
+					),
 				),
 			),
 		),
@@ -436,6 +453,9 @@ function defaults() {
 		'admins_only'             => '0',
 		'enable_autocomplete'     => '1',
 		'global_class'            => '',
+		// Off until the site owner opts in: it opens the classes to AI
+		// assistants and other Abilities API clients.
+		'enable_abilities'        => '0',
 	);
 }
 

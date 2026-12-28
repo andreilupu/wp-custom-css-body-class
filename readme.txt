@@ -43,11 +43,11 @@ If you find this plugin helpful, or you just want to send me a coffee here are t
 == Changelog ==
 
 = 0.8.0 =
+* **New: Optional abilities for the WordPress Abilities API, off by default. Switch on "Let AI assistants and other tools manage body classes" under Settings > Custom Body Class to let AI assistants, MCP servers and REST clients read and change the classes of a post. They follow the same rules as the classes box in the editor, and a change always reports the previous classes.**
 * New: The settings screen is rebuilt on WP Sockets and WordPress DataForms. Your saved settings and the classes on your posts are kept as they are.
 * Update: Requires WordPress 7.0 and PHP 8.0. Sites on older WordPress or PHP stay on 0.7.5.
 * Update: Removed the old bundled form framework and its unused assets.
 * Update: Tested with WordPress 7.2.
-* New: Two abilities for the WordPress Abilities API, so REST clients, MCP servers and AI assistants can read and change the classes of a post. They follow the same rules as the classes box in the editor, and a change always reports the previous classes.
 * Security: The settings endpoint only accepts the plugin's own fields.
 * Fix: PHP deprecation warning and blank entries in the class suggestions on PHP 8.1 and newer.
 * Update: Build tooling and dependencies brought up to date.
