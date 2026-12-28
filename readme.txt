@@ -49,6 +49,8 @@ If you find this plugin helpful, or you just want to send me a coffee here are t
 * Update: Tested with WordPress 7.2.
 * New: Two abilities for the WordPress Abilities API, so REST clients, MCP servers and AI assistants can read and change the classes of a post. They follow the same rules as the classes box in the editor, and a change always reports the previous classes.
 * Security: The settings endpoint only accepts the plugin's own fields.
+* Fix: PHP deprecation warning and blank entries in the class suggestions on PHP 8.1 and newer.
+* Update: Build tooling and dependencies brought up to date.
 
 = 0.7.5 =
 * Fix: Fixed a notice about textdomain loaded too early.
