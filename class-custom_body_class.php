@@ -367,11 +367,15 @@ AND p.post_type != '%s'
 		$rezult = array();
 		if ( ! empty( $res ) ) {
 			foreach ( $res as $k => $val ) {
+				if ( null === $val ) {
+					continue;
+				}
+
 				$values = explode( ' ', $val );
 
 				if ( ! empty( $values ) ) {
 					foreach ( $values as $i => $value ) {
-						if ( ! in_array( $value, $rezult ) ) {
+						if ( '' !== $value && ! in_array( $value, $rezult, true ) ) {
 							$rezult[] = $value;
 						}
 					}
