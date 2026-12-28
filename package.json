@@ -11,10 +11,10 @@
 	"author": "Andrei Lupu",
 	"license": "GPLv2",
 	"devDependencies": {
-		"@wordpress/scripts": "^30.0.0"
+		"@wordpress/scripts": "^38.0.1"
 	},
 	"dependencies": {
-		"@andreilupu/wp-sockets-js": "^0.1.0-alpha.4"
+		"@andreilupu/wp-sockets-js": "^0.1.0-alpha.5"
 	},
 	"files": [
 		"custom_body_class.php",
