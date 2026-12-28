@@ -24,12 +24,25 @@ $t = function ( $name, $ok, $got = null ) use ( &$pass, &$fail ) {
 
 $orig = get_option( 'custom_body_class_settings' );
 
+// Write the option exactly as given, the way it sits in the database. A normal
+// save runs through sanitize_setting(), which merges into what is stored and
+// drops keys it does not know, so it cannot stage "the key is absent" or put
+// the original value back unchanged.
+$raw = function ( $value ) {
+	$filter = 'sanitize_option_custom_body_class_settings';
+	$had    = remove_filter( $filter, 'CustomBodyClass\\Settings\\sanitize_setting' );
+	update_option( 'custom_body_class_settings', $value );
+	if ( $had ) {
+		add_filter( $filter, 'CustomBodyClass\\Settings\\sanitize_setting' );
+	}
+};
+
 $t( 'defaults: the setting is off', '0' === \CustomBodyClass\Settings\defaults()['enable_abilities'], \CustomBodyClass\Settings\defaults() );
 
 // A site upgrading from a version without the setting.
 $legacy = is_array( $orig ) ? $orig : array();
 unset( $legacy['enable_abilities'] );
-update_option( 'custom_body_class_settings', $legacy );
+$raw( $legacy );
 $t( 'upgrade: a missing setting counts as off', false === \CustomBodyClass\Abilities\is_enabled() );
 \CustomBodyClass\Settings\maybe_seed_defaults();
 $seeded = get_option( 'custom_body_class_settings' );
@@ -37,12 +50,11 @@ $t( 'upgrade: seeding adds the setting as off', isset( $seeded['enable_abilities
 $kept = $seeded; unset( $kept['enable_abilities'] );
 $t( 'upgrade: seeding keeps every other stored value', $kept == $legacy, array( $kept, $legacy ) );
 
-// Saving runs the option through sanitize_setting(), which stores "1" or "0".
-foreach ( array( '0', '', 'no', 'off', null, false ) as $value ) {
-	update_option( 'custom_body_class_settings', array_merge( $legacy, array( 'enable_abilities' => $value ) ) );
+foreach ( array( '0', '', 'yes', 'on', null, false ) as $value ) {
+	$raw( array_merge( $legacy, array( 'enable_abilities' => $value ) ) );
 	$t( 'stays off for a stored ' . wp_json_encode( $value ), false === \CustomBodyClass\Abilities\is_enabled(), $value );
 }
-update_option( 'custom_body_class_settings', array_merge( $legacy, array( 'enable_abilities' => '1' ) ) );
+$raw( array_merge( $legacy, array( 'enable_abilities' => '1' ) ) );
 $t( 'is on for a stored "1"', true === \CustomBodyClass\Abilities\is_enabled() );
 
 $saved = \CustomBodyClass\Settings\sanitize_setting( array( 'enable_abilities' => true ) );
@@ -52,7 +64,7 @@ $t( 'settings: a toggle switched off is stored as "0"', '0' === $saved['enable_a
 
 // Registration, with the setting off. This is the first time the registry is
 // touched in this request, so it is what a real request would see.
-update_option( 'custom_body_class_settings', array_merge( $legacy, array( 'enable_abilities' => '0' ) ) );
+$raw( array_merge( $legacy, array( 'enable_abilities' => '0' ) ) );
 wp_set_current_user( 1 );
 $t( 'off: get ability is not registered', ! wp_has_ability( 'custom-body-class/get-post-classes' ) );
 $t( 'off: set ability is not registered', ! wp_has_ability( 'custom-body-class/set-post-classes' ) );
@@ -75,5 +87,5 @@ $res = rest_do_request( $req );
 $t( 'off: REST set returns 404 and changes nothing', 404 === $res->get_status() && 'keep-me' === get_post_meta( $post, '_custom_body_class', true ), array( $res->get_status(), get_post_meta( $post, '_custom_body_class', true ) ) );
 
 wp_delete_post( $post, true );
-update_option( 'custom_body_class_settings', $orig );
+$raw( $orig );
 echo "RESULT $pass passed, $fail failed\n";
